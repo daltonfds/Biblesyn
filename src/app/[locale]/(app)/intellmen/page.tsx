@@ -1,6 +1,6 @@
 import {Link} from '@/i18n/navigation';
 import {supabaseServer} from '@/lib/supabase/server';
-import {createPartnership,joinPartnership,createPurpose,acceptPurpose,checkIn,saveReminder} from './actions';
+import {createPartnership,joinPartnership,createPurpose,acceptPurpose,checkIn,saveReminder,weeklyCheckIn} from './actions';
 
 export default async function IntelliMenPage() {
   const sb=supabaseServer();
@@ -12,12 +12,16 @@ export default async function IntelliMenPage() {
     sb.from('intellmen_purposes').select('*').in('partnership_id',ids).order('created_at',{ascending:false}),
     sb.from('intellmen_reminders').select('*').eq('user_id',user.id).in('partnership_id',ids).order('reminder_time')
   ]):[{data:[]},{data:[]}];
-  const {data:checkins}=purposes?.length?await sb.from('intellmen_checkins').select('*').in('purpose_id',purposes.map((p:any)=>p.id)).eq('checkin_date',new Date().toISOString().slice(0,10)):{data:[]};
+  const [{data:checkins},{data:weekly}]=purposes?.length?await Promise.all([
+    sb.from('intellmen_checkins').select('*').in('purpose_id',purposes.map((p:any)=>p.id)).eq('checkin_date',new Date().toISOString().slice(0,10)),
+    sb.from('intellmen_weekly_checkins').select('*').in('purpose_id',purposes.map((p:any)=>p.id))
+  ]):[{data:[]},{data:[]}];
   const today=new Set((checkins||[]).map((c:any)=>c.purpose_id));
+  const weeklyDone=new Set((weekly||[]).filter((x:any)=>x.user_id===user.id).map((x:any)=>`${x.purpose_id}:${x.week_number}`));
   return <div className="px-5 pt-10">
     <p className="label">COMUNIDADE INTELLMEN</p>
     <h1 className="mt-1 font-serif text-4xl font-bold">Caminhem juntos.</h1>
-    <p className="mt-2 text-sm leading-6 text-mute">Dois homens. Um propósito espiritual. Compromisso diário, oração e prestação de contas.</p>
+    <p className="mt-2 text-sm leading-6 text-mute">Dois homens. Um propósito espiritual. 53 semanas de compromisso, oração e prestação de contas.</p>
     <section className="mt-6 rounded-3xl bg-ink p-5 text-white">
       <h2 className="font-serif text-2xl font-bold">Comece com um parceiro</h2>
       <p className="mt-2 text-sm text-white/70">Crie uma dupla e partilhe o código de convite com outro membro da comunidade.</p>
@@ -37,14 +41,20 @@ export default async function IntelliMenPage() {
           <h3 className="font-semibold">Definir propósito espiritual</h3>
           <input name="title" required minLength={3} maxLength={120} placeholder="Ex.: Orar juntos todos os dias" className="w-full rounded-xl border border-line bg-white px-3 py-3 text-sm"/>
           <textarea name="description" maxLength={2000} placeholder="Descrevam o compromisso que vão assumir..." className="w-full rounded-xl border border-line bg-white px-3 py-3 text-sm"/>
-          <select name="duration_days" className="w-full rounded-xl border border-line bg-white px-3 py-3 text-sm"><option value="7">7 dias</option><option value="14">14 dias</option><option value="21">21 dias</option><option value="30">30 dias</option></select>
+          <select name="duration_days" className="w-full rounded-xl border border-line bg-white px-3 py-3 text-sm"><option value="53">53 semanas</option></select>
           <button className="btn-ink w-full">Propor propósito</button>
         </form>}
         {purposeList.map((pu:any)=><div key={pu.id} className="mt-4 border-t border-line pt-4">
-          <div className="flex items-start justify-between gap-2"><h3 className="font-serif text-lg font-bold">{pu.title}</h3><span className="text-xs text-mute">{pu.duration_days} dias</span></div>
+          <div className="flex items-start justify-between gap-2"><h3 className="font-serif text-lg font-bold">{pu.title}</h3><span className="text-xs font-semibold text-mute">53 semanas</span></div>
           {pu.description&&<p className="mt-1 text-sm text-mute">{pu.description}</p>}
           <p className="mt-2 text-xs text-mute">{pu.status==='active'?'Propósito confirmado pelos dois':pu.status==='awaiting_acceptance'?'Aguardando confirmação dos dois':'Ciclo encerrado'}</p>
           {pu.status==='awaiting_acceptance'&&<form action={acceptPurpose} className="mt-3"><input type="hidden" name="purpose_id" value={pu.id}/><button className="btn-ink w-full">Aceitar propósito</button></form>}
+          {pu.status==='active'&&(()=>{const elapsed=Math.max(0,Math.floor((Date.now()-Date.parse(pu.starts_on+'T00:00:00Z'))/604800000));const week=Math.min(53,elapsed+1);const weeklyKey=`${pu.id}:${week}`;const weekComplete=weeklyDone.has(weeklyKey);return <div className="mt-3 rounded-xl bg-mist p-3">
+            <div className="mb-3 flex items-center justify-between"><span className="text-sm font-semibold">Semana {week} de 53</span><span className="text-xs text-mute">{Math.round((week/53)*100)}%</span></div>
+            <div className="mb-3 h-2 rounded-full bg-line"><div className="h-2 rounded-full bg-leaf" style={{width:`${(week/53)*100}%`}}/></div>
+            <p className="text-xs text-mute">{weekComplete?'Reflexão semanal concluída':'Registe a sua reflexão desta semana'}</p>
+            {!weekComplete&&<form action={weeklyCheckIn} className="mt-2 space-y-2"><input type="hidden" name="purpose_id" value={pu.id}/><input type="hidden" name="week_number" value={week}/><textarea name="reflection" maxLength={1500} placeholder="Como viveu o propósito nesta semana?" className="w-full rounded-lg border border-line bg-white p-2 text-sm"/><button className="btn-ink w-full">Concluir semana {week}</button></form>}
+          </div>})()}
           {pu.status==='active'&&<div className="mt-3 rounded-xl bg-mist p-3">
             <p className="text-sm font-semibold">{today.has(pu.id)?'Check-in de hoje concluído':'Confirme o seu compromisso de hoje'}</p>
             {!today.has(pu.id)&&<form action={checkIn} className="mt-2 space-y-2"><input type="hidden" name="purpose_id" value={pu.id}/><textarea name="note" maxLength={1000} placeholder="Nota ou reflexão (opcional)" className="w-full rounded-lg border border-line bg-white p-2 text-sm"/><button className="btn-ink w-full">Concluir check-in</button></form>}
