@@ -29,9 +29,9 @@ export async function createPurpose(form:FormData) {
   const partnership_id=String(form.get('partnership_id')||'');
   const title=String(form.get('title')||'').trim();
   const description=String(form.get('description')||'').trim();
-  const duration_days=Number(form.get('duration_days')||7);
+  const duration_weeks=53;
   const {data,error}=await sb.from('intellmen_purposes').insert({
-    partnership_id,title,description,duration_days,created_by:user.id,starts_on:new Date().toISOString().slice(0,10)
+    partnership_id,title,description,duration_weeks,created_by:user.id,starts_on:new Date().toISOString().slice(0,10)
   }).select('id').single();
   if(error||!data) redirect('/intellmen?error=purpose');
   await sb.rpc('intellmen_accept_purpose',{p_purpose_id:data.id});
@@ -60,4 +60,14 @@ export async function saveReminder(form:FormData) {
   const {error}=await sb.from('intellmen_reminders').upsert({user_id:user.id,partnership_id,reminder_time,timezone,enabled:true},{onConflict:'user_id,partnership_id,reminder_time'});
   if(error) redirect('/intellmen?error=reminder');
   done(); redirect('/intellmen?reminder=1');
+}
+
+export async function weeklyCheckIn(form:FormData) {
+  const {sb,user}=await userAndClient();
+  const purpose_id=String(form.get('purpose_id')||'');
+  const week_number=Number(form.get('week_number')||0);
+  const reflection=String(form.get('reflection')||'').trim();
+  const {error}=await sb.from('intellmen_weekly_checkins').insert({purpose_id,user_id:user.id,week_number,reflection});
+  if(error) redirect('/intellmen?error=weekly');
+  done(); redirect('/intellmen?weekly=1');
 }
