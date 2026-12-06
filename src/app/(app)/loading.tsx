@@ -1,0 +1,1 @@
+export default function Loading(){return <div className="space-y-4 animate-pulse"><div className="h-8 w-2/3 rounded bg-[#162850]"/><div className="h-28 rounded-2xl bg-[#101E3B]"/><div className="h-24 rounded-2xl bg-[#101E3B]"/><div className="h-24 rounded-2xl bg-[#101E3B]"/></div>}
