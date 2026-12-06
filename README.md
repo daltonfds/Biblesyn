@@ -7,4 +7,4 @@ Aplicação PWA para duplas espirituais de dois homens, com programa de 53 seman
 ## Validação
 `npm run typecheck && npm run lint && npm run build`.
 
-Configura VAPID e CRON_SECRET na Vercel para notificações push. O cron chama /api/cron/reminders a cada 15 minutos.
+Gera as chaves com `npx web-push generate-vapid-keys`. Coloca a chave pública em `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, a privada em `VAPID_PRIVATE_KEY` e define `VAPID_SUBJECT` e `CRON_SECRET` na Vercel. O cron chama `/api/cron/reminders` a cada 15 minutos. Usa um plano Vercel que permita cron sub-diário.
